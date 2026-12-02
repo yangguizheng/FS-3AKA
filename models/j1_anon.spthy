@@ -1,0 +1,59 @@
+theory j1_anon
+begin
+
+// Symbolic identity-secrecy model using abstract encrypted masks.
+
+builtins: hashing, symmetric-encryption
+
+restriction Eq:   "All x y #i. Eq(x,y)@i ==> x = y"
+restriction Once: "All x #i #j. Once(x)@i & Once(x)@j ==> #i = #j"
+
+rule Setup:
+  [ Fr(~s) ] --[ Once('s') ]-> [ !M(~s) ]
+
+rule Reg_User:
+  [ Fr(~IDi), Fr(~TID), !M(~s) ]
+  --[ RegU(~IDi) ]->
+  [ !U(~IDi, h(<~IDi, ~s>), ~TID), !Pseudo(~TID, ~IDi) ]
+
+rule Reg_Sensor:
+  [ Fr(~IDj), !M(~s) ]
+  --[ RegS(~IDj) ]->
+  [ !S(~IDj, h(<~IDj, ~s>)), !PKmsid(~IDj) ]
+
+rule U_M1:
+  let CID = senc(<IDi, IDj>, h(<'mk1', gi, ~na>)) in
+  [ !U(IDi, gi, TID), !PKmsid(IDj), Fr(~na) ]
+  --[ Start(IDi, IDj) ]->
+  [ Out(<TID, ~na, CID, h(<'m1', gi, TID, ~na, CID>)>) ]
+
+rule GWN_1:
+  let gi = h(<IDi, ~s>)
+      dj = h(<IDj, ~s>)
+      W  = senc(<IDi>, h(<'mk2', dj, ~nb>)) in
+  [ !M(~s), !Pseudo(TID, IDi), !S(IDj, dj2),
+    In(<TID, na, CID, mac1>), Fr(~nb) ]
+  --[ Eq(mac1, h(<'m1', gi, TID, na, CID>)),
+      Eq(<IDi, IDj>, sdec(CID, h(<'mk1', gi, na>))),
+      Eq(dj, dj2) ]->
+  [ Out(<~nb, W, h(<'m2', dj, ~nb, W>)>) ]
+
+rule Rev_M:  [ !M(~s) ]        --[ RevM() ]->     [ Out(~s) ]
+rule Rev_g:  [ !U(IDi, gi, TID) ] --[ Revg(IDi) ]-> [ Out(gi) ]
+rule Rev_d:  [ !S(IDj, dj) ]   --[ Revd(IDj) ]->  [ Out(dj) ]
+
+lemma reachable:
+  exists-trace "Ex IDi IDj #i. Start(IDi,IDj)@i"
+
+// The secrecy lemmas exclude master-key and authenticator reveals.
+lemma id_secrecy_user:
+  "All IDi IDj #i. Start(IDi,IDj)@i
+      & not(Ex #r. RevM()@r) & not(Ex X #r. Revg(X)@r) & not(Ex Y #r. Revd(Y)@r)
+    ==> not (Ex #k. KU(IDi)@k)"
+
+lemma id_secrecy_sensor:
+  "All IDi IDj #i. Start(IDi,IDj)@i
+      & not(Ex #r. RevM()@r) & not(Ex X #r. Revg(X)@r) & not(Ex Y #r. Revd(Y)@r)
+    ==> not (Ex #k. KU(IDj)@k)"
+
+end

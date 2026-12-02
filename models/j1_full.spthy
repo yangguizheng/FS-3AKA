@@ -1,0 +1,133 @@
+theory j1_full
+begin
+
+// Symbolic key agreement with separate session and confirmation keys.
+
+builtins: diffie-hellman, hashing
+
+restriction Eq:   "All x y #i. Eq(x,y)@i ==> x = y"
+restriction Once: "All x #i #j. Once(x)@i & Once(x)@j ==> #i = #j"
+
+rule GWN_Setup:
+  [ Fr(~s) ] --[ MasterKey(~s), Once('gwn') ]-> [ !Master(~s) ]
+
+rule Reg_User:
+  [ Fr(~IDi), Fr(~ki), !Master(~s) ]
+  --[ RegU(~IDi) ]->
+  [ !U(~IDi, ~ki, h(<~IDi, ~s>)), !PKu(~IDi, 'g'^~ki),
+    !GWNu(~IDi, 'g'^~ki, h(<~IDi, ~s>)), Out('g'^~ki) ]
+
+rule Reg_Sensor:
+  [ Fr(~IDj), Fr(~kj), !Master(~s) ]
+  --[ RegMS(~IDj) ]->
+  [ !MS(~IDj, ~kj, h(<~IDj, ~s>)), !PKms(~IDj, 'g'^~kj),
+    !GWNms(~IDj, 'g'^~kj, h(<~IDj, ~s>)), Out('g'^~kj) ]
+
+rule U_M1:
+  [ !U(IDi, ki, gi), !PKms(IDj, PKj), Fr(~a) ]
+  --[ U_Start(IDi, IDj) ]->
+  [ Out(<IDi, IDj, 'g'^~a, h(<'m1', gi, IDi, IDj, 'g'^~a>)>),
+    U_st(IDi, IDj, ki, gi, ~a, PKj), !EphU(IDi, IDj, ~a) ]
+
+rule GWN_1:
+  [ !Master(~s), !GWNu(IDi, PKi, gi), !GWNms(IDj, PKj, dj), In(<IDi, IDj, A, mac1>) ]
+  --[ Eq(mac1, h(<'m1', gi, IDi, IDj, A>)), Eq(gi, h(<IDi, ~s>)), Eq(dj, h(<IDj, ~s>)),
+      GWN_relay(IDi, IDj, A) ]->
+  [ Out(<A, PKi, IDi, h(<'m2', dj, IDi, PKi, A>)>), GWN_st(IDi, IDj, gi, A) ]
+
+rule MS_1:
+  let Keph = A^~c
+      Ksta = PKi^kj
+      SK   = h(<'1', IDi, IDj, A, 'g'^~c, Keph, Ksta>)
+      kc   = h(<'2', IDi, IDj, A, 'g'^~c, Keph, Ksta>) in
+  [ !MS(IDj, kj, dj), !PKu(IDi, PKi), Fr(~c), In(<A, PKi, IDi, mac2>) ]
+  --[ Eq(mac2, h(<'m2', dj, IDi, PKi, A>)), MS_Accept(IDi, IDj, SK) ]->
+  [ Out(<'g'^~c, h(<'m3gwn', dj, IDi, 'g'^~c>), h(<'m3u', kc, A, 'g'^~c>)>),
+    MS_wait(IDi, IDj, SK, kc, A, 'g'^~c), !EphMS(IDi, IDj, ~c) ]
+
+rule GWN_2:
+  [ !Master(~s), GWN_st(IDi, IDj, gi, A), !GWNms(IDj, PKj, dj), In(<C, mac3g, Vsk>) ]
+  --[ Eq(mac3g, h(<'m3gwn', dj, IDi, C>)), Eq(dj, h(<IDj, ~s>)), GWN_fwd(IDi, IDj, C) ]->
+  [ Out(<C, Vsk, h(<'m3user', gi, IDj, C>)>) ]
+
+rule U_2:
+  let A    = 'g'^a
+      Keph = C^a
+      Ksta = PKj^ki
+      SK   = h(<'1', IDi, IDj, A, C, Keph, Ksta>)
+      kc   = h(<'2', IDi, IDj, A, C, Keph, Ksta>) in
+  [ U_st(IDi, IDj, ki, gi, a, PKj), In(<C, Vsk, mac3u>) ]
+  --[ Eq(mac3u, h(<'m3user', gi, IDj, C>)), Eq(Vsk, h(<'m3u', kc, A, C>)),
+      U_Accept(IDi, IDj, SK) ]->
+  [ Out(h(<'m4', kc, C, A>)) ]
+
+rule MS_2:
+  [ MS_wait(IDi, IDj, SK, kc, A, C), In(Vu) ]
+  --[ Eq(Vu, h(<'m4', kc, C, A>)), MS_Confirm(IDi, IDj, SK) ]->
+  [ ]
+
+// Long-term credentials and ephemeral scalars have separate reveal events.
+rule Rev_Master: [ !Master(~s) ]       --[ RevMaster() ]->        [ Out(~s) ]
+rule Rev_kU:     [ !U(IDi, ki, gi) ]   --[ RevkU(IDi) ]->         [ Out(ki) ]
+rule Rev_gU:     [ !U(IDi, ki, gi) ]   --[ RevgU(IDi) ]->         [ Out(gi) ]
+rule Rev_kMS:    [ !MS(IDj, kj, dj) ]  --[ RevkMS(IDj) ]->        [ Out(kj) ]
+rule Rev_dMS:    [ !MS(IDj, kj, dj) ]  --[ RevdMS(IDj) ]->        [ Out(dj) ]
+rule Rev_Eph_U:  [ !EphU(IDi,IDj,a) ]  --[ RevEphU(IDi,IDj) ]->   [ Out(a) ]
+rule Rev_Eph_MS: [ !EphMS(IDi,IDj,c) ] --[ RevEphMS(IDi,IDj) ]->  [ Out(c) ]
+
+lemma executable:
+  exists-trace
+  "Ex IDi IDj SK #i #j. MS_Accept(IDi,IDj,SK)@i & U_Accept(IDi,IDj,SK)@j
+     & not (Ex #r. RevMaster()@r)"
+
+lemma sk_secrecy:
+  "All IDi IDj SK #i. U_Accept(IDi,IDj,SK)@i
+      & not(Ex #r. RevkU(IDi)@r) & not(Ex #r. RevgU(IDi)@r)
+      & not(Ex #r. RevkMS(IDj)@r) & not(Ex #r. RevdMS(IDj)@r) & not(Ex #r. RevMaster()@r)
+      & not(Ex #r. RevEphU(IDi,IDj)@r) & not(Ex #r. RevEphMS(IDi,IDj)@r)
+    ==> not (Ex #k. KU(SK)@k)"
+
+lemma pfs:
+  "All IDi IDj SK #i. U_Accept(IDi,IDj,SK)@i
+      & not(Ex #r. RevEphU(IDi,IDj)@r) & not(Ex #r. RevEphMS(IDi,IDj)@r)
+      & (All #r. RevkU(IDi)@r  ==> #i < #r) & (All #r. RevgU(IDi)@r  ==> #i < #r)
+      & (All #r. RevkMS(IDj)@r ==> #i < #r) & (All #r. RevdMS(IDj)@r ==> #i < #r)
+      & (All #r. RevMaster()@r ==> #i < #r)
+    ==> not (Ex #k. KU(SK)@k)"
+
+lemma esl:
+  "All IDi IDj SK #i. U_Accept(IDi,IDj,SK)@i
+      & not(Ex #r. RevkU(IDi)@r) & not(Ex #r. RevkMS(IDj)@r)
+    ==> not (Ex #k. KU(SK)@k)"
+
+lemma kci:
+  "All IDi IDj SK #i. U_Accept(IDi,IDj,SK)@i
+      & not(Ex #r. RevgU(IDi)@r) & not(Ex #r. RevMaster()@r)
+      & not(Ex #r. RevkMS(IDj)@r) & not(Ex #r. RevdMS(IDj)@r)
+      & not(Ex #r. RevEphU(IDi,IDj)@r) & not(Ex #r. RevEphMS(IDi,IDj)@r)
+    ==> not (Ex #k. KU(SK)@k)"
+
+lemma gwn_blind:
+  "All IDi IDj SK #i. U_Accept(IDi,IDj,SK)@i
+      & not(Ex #r. RevkU(IDi)@r) & not(Ex #r. RevkMS(IDj)@r)
+      & not(Ex #r. RevEphU(IDi,IDj)@r) & not(Ex #r. RevEphMS(IDi,IDj)@r)
+    ==> not (Ex #k. KU(SK)@k)"
+
+lemma agree_U_with_MS:
+  "All IDi IDj SK #i. U_Accept(IDi,IDj,SK)@i
+      & not(Ex #r. RevkU(IDi)@r) & not(Ex #r. RevgU(IDi)@r)
+      & not(Ex #r. RevkMS(IDj)@r) & not(Ex #r. RevdMS(IDj)@r) & not(Ex #r. RevMaster()@r)
+    ==> (Ex #j. MS_Accept(IDi,IDj,SK)@j & #j < #i)"
+
+lemma agree_MS_with_U:
+  "All IDi IDj SK #i. MS_Confirm(IDi,IDj,SK)@i
+      & not(Ex #r. RevkU(IDi)@r) & not(Ex #r. RevgU(IDi)@r)
+      & not(Ex #r. RevkMS(IDj)@r) & not(Ex #r. RevdMS(IDj)@r) & not(Ex #r. RevMaster()@r)
+    ==> (Ex #j. U_Accept(IDi,IDj,SK)@j & #j < #i)"
+
+lemma agree_injective:
+  "All IDi IDj SK #i1 #i2. U_Accept(IDi,IDj,SK)@i1 & U_Accept(IDi,IDj,SK)@i2
+      & not(Ex #r. RevkU(IDi)@r) & not(Ex #r. RevkMS(IDj)@r) & not(Ex #r. RevMaster()@r)
+    ==> #i1 = #i2"
+
+end
