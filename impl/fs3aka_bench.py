@@ -144,7 +144,7 @@ def bench_Th():
 SCHEMES = {
     "FS-3AKA (this work)":          (6, 23, 1),
     "Shang et al. (Sensors'25)":    (6, 17, 1),
-    "Khan et al. (Sci Rep'25)":     (6, 21, 0),
+    "Sudhakar et al. (Sci Rep'25)": (4, 23, 0),
     "Li et al.":                    (6, 19, 1),
     "Huang et al.":                 (12, 48, 1),
 }

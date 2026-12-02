@@ -1,0 +1,21 @@
+Tamarin verification summary (2026-11-29)
+
+Core model: j1_full
+  processing time: 443.95s
+  executable (exists-trace): verified (15 steps)
+  sk_secrecy (all-traces): verified (13 steps)
+  pfs (all-traces): verified (68 steps)
+  esl (all-traces): verified (13 steps)
+  kci (all-traces): verified (60 steps)
+  gwn_blind (all-traces): verified (13 steps)
+  agree_U_with_MS (all-traces): verified (27 steps)
+  agree_MS_with_U (all-traces): verified (2943 steps)
+  agree_injective (all-traces): verified (8 steps)
+
+Companion model: j1_anon
+  processing time: 0.56s
+  reachable (exists-trace): verified (4 steps)
+  id_secrecy_user (all-traces): verified (16 steps)
+  id_secrecy_sensor (all-traces): verified (12 steps)
+  tamarin-prover 1.12.0 ; maude 3.5.1
+  AMD Ryzen Threadripper PRO 7945WX ; +RTS -N4 -M24g ; peak RSS 4.17 GB

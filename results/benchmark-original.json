@@ -1,0 +1,80 @@
+{
+  "cpu_threads": 24,
+  "primitives_ms": {
+    "T_m": {
+      "iters": 20000,
+      "mean_ms": 0.02777267905,
+      "median_ms": 0.027581,
+      "std_ms": 0.0007690545843703797,
+      "min_ms": 0.026129,
+      "p95_ms": 0.028783
+    },
+    "T_h": {
+      "iters": 200000,
+      "mean_ms": 0.00029142455,
+      "median_ms": 0.00029,
+      "std_ms": 4.606003774746065e-05,
+      "min_ms": 0.00027,
+      "p95_ms": 0.000301
+    }
+  },
+  "primitives_mean_ms": {
+    "T_m": 0.02777267905,
+    "T_h": 0.00029142455,
+    "T_B": 0.02777267905
+  },
+  "scheme_op_counts": {
+    "FS-3AKA (this work)": [
+      6,
+      23,
+      1
+    ],
+    "Shang et al. (Sensors'25)": [
+      6,
+      17,
+      1
+    ],
+    "Khan et al. (Sci Rep'25)": [
+      6,
+      21,
+      0
+    ],
+    "Li et al.": [
+      6,
+      19,
+      1
+    ],
+    "Huang et al.": [
+      12,
+      48,
+      1
+    ]
+  },
+  "total_cost_ms": {
+    "FS-3AKA (this work)": 0.201111518,
+    "Shang et al. (Sensors'25)": 0.1993629707,
+    "Khan et al. (Sci Rep'25)": 0.17275598984999999,
+    "Li et al.": 0.19994581979999998,
+    "Huang et al.": 0.37503320605
+  },
+  "per_entity_ms": {
+    "FS-3AKA (this work)": {
+      "User": 0.1134221126,
+      "Gateway": 0.0023313964,
+      "Sensor": 0.085358009
+    },
+    "Shang et al. (Sensors'25)": {
+      "User": 0.11313068805,
+      "Gateway": 0.02952122635,
+      "Sensor": 0.0567110563
+    }
+  },
+  "gateway_scalability": {
+    "ours_per_session_ms": 0.0023313964,
+    "baseline_per_session_ms": 0.02952122635,
+    "ours_1000_ms": 2.3313964,
+    "baseline_1000_ms": 29.52122635,
+    "speedup": 12.662465443456977
+  },
+  "correctness_runs": 2000
+}
